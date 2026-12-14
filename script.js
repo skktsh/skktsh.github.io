@@ -1,0 +1,496 @@
+'use strict';
+
+const $ = id => document.getElementById(id);
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+const shuffle = a => {
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = rnd(i + 1);
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+};
+
+const THEMES = { grammar: 'Грамматики', regex: 'Регулярные выражения', automata: 'Конечные автоматы' };
+
+/* Параметры генератора */
+const CFG = { level: 1, words: 6, maxLen: 6, mult: 2 };
+
+/* ========== ГЕНЕРАТОРЫ СТРУКТУР ========== */
+
+/* Алгоритм генерации всех слов языка грамматики через BFS. */
+function language(rules, maxLen) {
+    const validWords = new Set();
+    const queue = ['S']; 
+    
+    while (queue.length > 0) {
+        const current = queue.shift();
+        if (current.length > maxLen) continue;
+        
+        let isTerminal = true;
+        
+        for (let i = 0; i < current.length; i++) {
+            const ch = current[i];
+            if (rules[ch]) {
+                isTerminal = false;
+                for (const rhs of rules[ch]) {
+                    const replacement = (rhs === 'ε') ? '' : rhs;
+                    const next = current.slice(0, i) + replacement + current.slice(i + 1);
+                    queue.push(next);
+                }
+                break; 
+            }
+        }
+        
+        if (isTerminal) {
+            validWords.add(current);
+        }
+    }
+    return validWords;
+}
+
+/* Случайная линейная грамматика */
+function genGrammar(cfg) {
+    const alphabet = pick([['a', 'b'], ['0', '1']]);
+    const names = ['S', 'A', 'B'].slice(0, cfg.level === 0 ? 2 : 3);
+    const t = () => pick(alphabet);
+    const rules = {};
+
+    names.forEach((name, i) => {
+        const next = names[(i + 1) % names.length];
+        const set = new Set([t() + next]);
+        if (cfg.level === 2 && Math.random() < 0.6) set.add(t() + pick(names) + t());
+        else if (Math.random() < 0.5) set.add(t() + pick(names));
+        if (i === names.length - 1 || Math.random() < 0.4) set.add(pick([t(), t() + t(), '']));
+        rules[name] = [...set].map(r => r === '' ? 'ε' : r);
+    });
+
+    const html = `<div>G = ({${names.join(', ')}}, {${alphabet.join(', ')}}, P, S)</div>` +
+        names.map(n => `<div class="rule">${n} → ${rules[n].join(' | ')}</div>`).join('');
+    const lang = language(rules, cfg.maxLen);
+
+    return { 
+        title: 'Выберите слова, соответствующие грамматике: ', 
+        alphabet, 
+        html, 
+        test: w => lang.has(w) 
+    };
+}
+
+/* Случайное регулярное выражение */
+function genRegex(cfg) {
+    const alphabet = ['a', 'b'];
+    const x = () => pick(alphabet);
+    
+    const blocks = [
+        () => x(),
+        () => x() + '*',
+        () => x() + '+',
+        () => x() + '?',
+        () => '(a|b)',
+        () => '(a|b)*',
+        () => `(${x()}${x()})*`,
+        () => `(${x()}|${x()}${x()})+`
+    ];
+    
+    const numBlocks = cfg.level + 2;
+    const available = [...blocks]; 
+    
+    let source = '';
+    for (let i = 0; i < numBlocks; i++) {
+        const idx = rnd(available.length);
+        source += available[idx]();
+        available.splice(idx, 1); 
+    }
+    
+    const re = new RegExp(`^(?:${source})$`);
+
+    return {
+        title: 'Выберите слова, соответствующие регулярному выражению: ',
+        alphabet,
+        html: `<div class="regex">${source}</div>`,
+        test: w => re.test(w)
+    };
+}
+
+/* Случайный ДКА с таблицей переходов */
+function genAutomaton(cfg) {
+    const alphabet = pick([['a', 'b'], ['0', '1']]);
+    const n = cfg.level + 2;
+    let table, finals, seen;
+
+    do {
+        table = Array.from({ length: n }, () => alphabet.map(() => rnd(n)));
+        seen = new Set([0]);
+        for (const q of seen) table[q].forEach(p => seen.add(p));
+        finals = new Set(shuffle([...Array(n).keys()]).slice(0, 1 + rnd(n - 1)));
+    } while (seen.size < n);
+
+    const rows = table.map((row, q) =>
+        `<tr><th>${q === 0 ? '→ ' : ''}${finals.has(q) ? '* ' : ''}q${q}</th>` +
+        row.map(p => `<td>q${p}</td>`).join('') + '</tr>').join('');
+
+    return {
+        title: 'Выберите слова, которые распознает конечный автомат: ',
+        alphabet,
+        html: `<table class="dfa"><tr><th>δ</th>${alphabet.map(c => `<th>${c}</th>`).join('')}</tr>${rows}</table>` +
+              '<small>→ начальное состояние, * допускающее (конечное)</small>',
+        test: w => finals.has([...w].reduce((q, c) => table[q][alphabet.indexOf(c)], 0))
+    };
+}
+
+const GENERATORS = { grammar: genGrammar, regex: genRegex, automata: genAutomaton };
+
+/* Генератор заданий */
+function generateTask(theme, cfg) {
+    for (;;) {
+        const task = GENERATORS[theme](cfg);
+        let all = [''], layer = [''];
+        for (let len = 1; len <= cfg.maxLen; len++) {
+            layer = layer.flatMap(w => task.alphabet.map(c => w + c));
+            all = all.concat(layer);
+        }
+        const yes = shuffle(all.filter(w => task.test(w)));
+        const no = shuffle(all.filter(w => !task.test(w)));
+        const half = cfg.words / 2;
+        if (yes.length < half + 1 || no.length < half + 1) continue;
+
+        const isNear = w => [...w].some((c, i) =>
+            task.alphabet.some(d => d !== c && task.test(w.slice(0, i) + d + w.slice(i + 1))));
+        no.sort((a, b) => isNear(b) - isNear(a));
+
+        const yesCount = half - 1 + rnd(3);
+        task.words = shuffle([...yes.slice(0, yesCount), ...no.slice(0, cfg.words - yesCount)]);
+        return task;
+    }
+}
+
+/* ========== СОСТОЯНИЕ, ХРАНИЛИЩЕ, ЗВУК ========== */
+
+let theme = 'grammar';
+let game = null;
+let timerId = null;
+
+const store = {
+    get(key) {
+        try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; }
+    },
+    set(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* хранилище недоступно */ }
+    }
+};
+
+let audio;
+let volume = 0.5;          
+let soundEnabled = true;   
+
+function beep(freq, duration = 0.15) {
+    if (!soundEnabled || volume <= 0) return;
+    try {
+        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+        if (audio.state === 'suspended') audio.resume();
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        const peak = Math.min(volume * 0.2, 0.2);
+        gain.gain.setValueAtTime(peak, audio.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + duration);
+        osc.frequency.value = freq;
+        osc.connect(gain).connect(audio.destination);
+        osc.start();
+        osc.stop(audio.currentTime + duration);
+    } catch { /* звук недоступен */ }
+}
+
+/* ========== ИНТЕРФЕЙС ========== */
+
+function toggle(id, on) {
+    const el = $(id);
+    if (!el) return;
+    ['active', 'show'].forEach(c => el.classList.toggle(c, on));
+    if (el.classList.contains('modal') || el.id === 'settings-popover') {
+        el.classList.toggle('open', on);
+    }
+}
+
+function showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
+}
+
+let toastId;
+function toast(text) {
+    $('toast').textContent = text;
+    toggle('toast', true);
+    clearTimeout(toastId);
+    toastId = setTimeout(() => toggle('toast', false), 2500);
+}
+
+function updateHud() {
+    $('hud-score').textContent = game.score;
+    $('hud-round').textContent = game.round;
+    $('hud-lives').textContent = '❤'.repeat(game.lives) || '—';
+    $('hud-timer').textContent = game.time + 'с';
+    $('streak-text').textContent = 'Streak: ' + game.streak;
+    $('streak-fill').style.width = Math.min(game.streak * 20, 100) + '%';
+}
+
+/* ========== ИГРОВОЙ ПРОЦЕСС ========== */
+
+function startGame() {
+    game = { score: 0, round: 1, lives: 3, streak: 0, maxStreak: 0, time: 0, cfg: CFG };
+    toggle('modal-pause', false);
+    showScreen('game');
+    newRound();
+}
+
+function newRound() {
+    game.task = generateTask(theme, game.cfg);
+    game.time = 0;              
+    game.checked = false;
+
+    $('level-badge').textContent = THEMES[theme];
+    $('task-type').textContent = game.task.title;
+    $('task-text').innerHTML = game.task.html;
+    ['words-tray', 'zone-accept-content', 'zone-reject-content'].forEach(id => $(id).innerHTML = '');
+    game.task.words.forEach(word => $('words-tray').appendChild(createCard(word)));
+
+    // Показываем нужную кнопку подсказки в зависимости от темы
+    const helpGrammar = $('btn-help-grammar');
+    const helpRegex = $('btn-help-regex');
+    const helpAutomata = $('btn-help-automata');
+
+    if (helpGrammar) helpGrammar.style.display = (theme === 'grammar') ? 'flex' : 'none';
+    if (helpRegex) helpRegex.style.display = (theme === 'regex') ? 'flex' : 'none';
+    if (helpAutomata) helpAutomata.style.display = (theme === 'automata') ? 'flex' : 'none';
+
+    $('btn-check').textContent = 'ПРОВЕРИТЬ';
+    $('btn-check').disabled = true;
+    $('btn-skip').disabled = false;
+    updateHud();
+    startTimer();
+}
+
+function startTimer() {
+    clearInterval(timerId);
+    timerId = setInterval(() => {
+        game.time++;            
+        updateHud();
+    }, 1000);
+}
+
+function moveCard(card, targetId) {
+    $(targetId).appendChild(card);
+    $('btn-check').disabled = $('words-tray').children.length > 0;
+    beep(440, 0.05);            
+}
+
+function createCard(word) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'word-card';
+    card.textContent = word === '' ? 'ε' : word;
+    card.dataset.word = word;
+
+    const order = ['words-tray', 'zone-accept-content', 'zone-reject-content'];
+    const cycle = () => moveCard(card, order[(order.indexOf(card.parentElement.id) + 1) % 3]);
+    let start = null, dragged = false;
+
+    card.addEventListener('pointerdown', e => {
+        if (game.checked) return;
+        start = { x: e.clientX, y: e.clientY };
+        dragged = false;
+        card.setPointerCapture(e.pointerId);
+    });
+    card.addEventListener('pointermove', e => {
+        if (!start) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (Math.hypot(dx, dy) > 6) dragged = true;
+        if (dragged) {
+            card.style.transform = `translate(${dx}px, ${dy}px)`;
+            card.style.zIndex = 1000;
+        }
+    });
+    const release = e => {
+        if (!start) return;
+        start = null;
+        card.style.transform = card.style.zIndex = '';
+        if (e.type === 'pointercancel' || game.checked) return;
+        if (!dragged) return cycle();
+        card.style.pointerEvents = 'none';
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        card.style.pointerEvents = '';
+        const zone = under && under.closest('.zone, #words-tray');
+        if (zone) moveCard(card, zone.id === 'words-tray' ? zone.id : zone.id + '-content');
+    };
+    card.addEventListener('pointerup', release);
+    card.addEventListener('pointercancel', release);
+    card.addEventListener('click', e => { if (e.detail === 0 && !game.checked) cycle(); });
+    return card;
+}
+
+function check() {
+    clearInterval(timerId);
+    game.checked = true;
+
+    let errors = 0;
+    document.querySelectorAll('.word-card').forEach(card => {
+        const right = game.task.test(card.dataset.word);
+        const zone = card.parentElement.id;
+        const ok = zone === (right ? 'zone-accept-content' : 'zone-reject-content');
+        if (!ok) errors++;
+        card.classList.add(ok ? 'correct' : 'wrong');
+        card.title = right ? 'Подходит' : 'Не подходит';
+        if (!ok) {
+            card.textContent = (card.dataset.word === '' ? 'ε' : card.dataset.word) + (right ? ' ✓' : ' ✗');
+        }
+    });
+
+    if (errors === 0) {
+        game.streak++;
+        game.maxStreak = Math.max(game.maxStreak, game.streak);
+        
+        const speedBonus = Math.max(0, 60 - game.time) * game.cfg.mult;
+        const points = game.cfg.words * 10 * game.cfg.mult + speedBonus + (game.streak - 1) * 20;
+        game.score += points;
+        
+        toast(`Всё верно! +${points}`);
+        beep(880);
+
+        unlock('first');
+        if (game.streak >= 3) unlock('streak3');
+        if (game.streak >= 5) unlock('streak5');
+        if (game.streak >= 10) unlock('streak10');
+        if (game.time <= 10) unlock('fast');
+        if (game.time <= 3) unlock('lucky');
+        if (game.lives === 1) unlock('survivor');
+        if (game.round >= 3) unlock('perfect');
+        if (game.score >= 500) unlock('score500');
+        if (game.score >= 1000) unlock('score1000');
+        if (game.score >= 5000) unlock('score5000');
+
+    } else {
+        game.lives--;
+        game.streak = 0;
+        toast(`Ошибок: ${errors}. ✓ — слово подходит, ✗ — не подходит`);
+        beep(180, 0.35);
+    }
+
+    updateHud();
+    $('btn-check').textContent = game.lives > 0 ? 'ДАЛЬШЕ' : 'ИТОГИ';
+    $('btn-check').disabled = false;
+    $('btn-skip').disabled = true;
+}
+
+function next() {
+    if (!game.checked) return check();
+    if (game.lives <= 0) return gameOver();
+    game.round++;
+    newRound();
+}
+
+function gameOver() {
+    $('final-score').textContent = game.score;
+    $('final-round').textContent = game.round;
+    $('final-streak').textContent = game.maxStreak;
+    showScreen('gameover');
+}
+
+function toMenu() {
+    clearInterval(timerId);
+    toggle('modal-pause', false);
+    showScreen('start');
+}
+
+/* ========== РЕКОРДЫ И ДОСТИЖЕНИЯ ========== */
+
+const ACHIEVEMENTS = {
+    first: ['Первый шаг', 'Пройти первый раунд без ошибок'],
+    streak3: ['Серия', '3 верных раунда подряд'],
+    streak5: ['Индукция', '5 верных раундов подряд'],
+    streak10: ['Дедукция', '10 верных раундов подряд'],
+    fast: ['Скорость света', 'Решить раунд быстрее чем за 10 секунд'],
+    perfect: ['Идеально', 'Пройти 3 раунда подряд без ошибок'],
+    score500: ['Пятисотка', 'Набрать 500 очков'],
+    score1000: ['Тысячник', 'Набрать 1000 очков'],
+    score5000: ['Легенда', 'Набрать 5000 очков'],
+    survivor: ['Живучий', 'Пройти 5 раундов с 1 жизнью'],
+    lucky: ['Счастливчик', 'Пройти раунд за 3 секунды или быстрее']
+};
+
+function unlock(id) {
+    const done = store.get('mlta-achievements');
+    if (done.includes(id)) return;
+    store.set('mlta-achievements', [...done, id]);
+    toast('Достижение: ' + ACHIEVEMENTS[id][0]);
+}
+
+const escapeHtml = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+
+function showAchievements() {
+    const done = store.get('mlta-achievements');
+    $('achievements-list').innerHTML = Object.entries(ACHIEVEMENTS).map(([id, [title, text]]) =>
+        `<div class="list-row">${done.includes(id) ? '★' : '☆'} <b>${title}</b>: ${text}</div>`).join('');
+    toggle('modal-achievements', true);
+}
+
+/* ========== ОБРАБОТЧИКИ ========== */
+
+const on = (id, handler) => { const el = $(id); if (el) el.addEventListener('click', handler); };
+
+function choose(selector, callback) {
+    const buttons = document.querySelectorAll(selector);
+    buttons.forEach(btn => btn.addEventListener('click', () => {
+        buttons.forEach(b => b.classList.toggle('active', b === btn));
+        callback(btn.dataset);
+    }));
+}
+choose('.theme-btn', d => theme = d.theme);
+
+on('btn-start', startGame);
+on('btn-play-again', startGame);
+on('btn-restart', startGame);
+on('btn-check', next);
+on('btn-skip', () => {
+    game.streak = 0;
+    game.score = Math.max(0, game.score - 30);
+    newRound();
+});
+on('btn-pause', () => { clearInterval(timerId); toggle('modal-pause', true); });
+on('btn-resume', () => { toggle('modal-pause', false); if (!game.checked) startTimer(); });
+['btn-quit', 'btn-quit-game', 'btn-to-menu'].forEach(id => on(id, toMenu));
+
+on('btn-settings', () => {
+    const el = $('settings-popover');
+    toggle('settings-popover', !el.classList.contains('open'));
+});
+on('btn-achievements-start', showAchievements);
+on('btn-howto-start', () => toggle('modal-howto', true));
+
+// Подсказки
+on('btn-help-grammar', () => toggle('modal-grammar-help', true));
+on('grammar-help-close', () => toggle('modal-grammar-help', false));
+
+on('btn-help-regex', () => toggle('modal-regex-help', true));
+on('regex-help-close', () => toggle('modal-regex-help', false));
+
+on('btn-help-automata', () => toggle('modal-automata-help', true));
+on('automata-help-close', () => toggle('modal-automata-help', false));
+
+on('achievements-close', () => toggle('modal-achievements', false));
+on('howto-close', () => toggle('modal-howto', false));
+on('achievements-clear', () => { store.set('mlta-achievements', []); showAchievements(); });
+
+/* Настройки звука */
+$('sound-toggle').addEventListener('change', e => {
+    soundEnabled = e.target.checked;
+});
+$('volume-slider').addEventListener('input', e => {
+    volume = e.target.value / 100;
+    $('volume-value').textContent = e.target.value + '%';
+});
+
+document.addEventListener('click', e => {
+    const pop = $('settings-popover');
+    if (!pop.classList.contains('open')) return;
+    if (e.target.closest('#settings-popover') || e.target.closest('#btn-settings')) return;
+    toggle('settings-popover', false);
+});

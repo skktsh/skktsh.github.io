@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#6c5ce7">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Математическая логика и теория алгоритмов</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="bg-particles" id="bg-particles"></div>
+
+    <!-- ==================== ГЛАВНОЕ МЕНЮ ==================== -->
+    <div class="screen active" id="screen-start">
+        <button type="button" class="gear-btn" id="btn-settings" aria-label="Настройки">&#9881;</button>
+
+        <div class="start-container">
+            <div class="logo-animation">
+                <span class="logo-letter">M</span>
+                <span class="logo-letter">L</span>
+                <span class="logo-letter">T</span>
+                <span class="logo-letter">A</span>
+            </div>
+            <h1 class="game-title">Математическая логика</h1>
+            <p class="game-subtitle">и теория алгоритмов</p>
+
+            <div class="start-form">
+                <input type="text" id="start-name" placeholder="Введи своё имя..." maxlength="15" autocomplete="off">
+
+                <div class="theme-picker">
+                    <button type="button" class="theme-btn active" data-theme="grammar">Грамматики</button>
+                    <button type="button" class="theme-btn" data-theme="regex">Регулярные выражения</button>
+                    <button type="button" class="theme-btn" data-theme="automata">Конечные автоматы</button>
+                </div>
+
+                <button type="button" class="btn-primary" id="btn-start">НАЧАТЬ ИГРУ</button>
+            </div>
+
+            <div class="start-footer">
+                <button type="button" class="btn-ghost" id="btn-achievements-start">Достижения</button>
+                <button type="button" class="btn-ghost" id="btn-howto-start">Как играть</button>
+            </div>
+        </div>
+
+        <!-- Поповер настроек -->
+        <div class="settings-popover" id="settings-popover">
+            <div class="settings-title">Настройки</div>
+            <div class="settings-row">
+                <span>Звук игры</span>
+                <label class="switch">
+                    <input type="checkbox" id="sound-toggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="settings-row column">
+                <span>Громкость</span>
+                <div class="volume-row">
+                    <input type="range" id="volume-slider" min="0" max="100" value="50">
+                    <span id="volume-value">50%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ИГРА ==================== -->
+    <div class="screen" id="screen-game">
+        <div class="hud">
+            <button type="button" class="hud-btn" id="btn-pause">II</button>
+            <div class="hud-item">
+                <span class="hud-label">ОЧКИ</span>
+                <span class="hud-value" id="hud-score">0</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">РАУНД</span>
+                <span class="hud-value" id="hud-round">1</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">ЖИЗНИ</span>
+                <span class="hud-value hud-lives" id="hud-lives">❤❤❤</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">ВРЕМЯ</span>
+                <span class="hud-value" id="hud-timer">0с</span>
+            </div>
+        </div>
+
+        <div class="streak-bar">
+            <div class="streak-fill" id="streak-fill"></div>
+            <span class="streak-text" id="streak-text">Streak: 0</span>
+        </div>
+
+        <div class="task-header">
+            <div class="level-badge" id="level-badge">Грамматики</div>
+            <button type="button" class="help-btn" id="btn-help-grammar" title="Подсказка">?</button>
+            <button type="button" class="help-btn" id="btn-help-regex" title="Подсказка">?</button>
+            <button type="button" class="help-btn" id="btn-help-automata" title="Подсказка">?</button>
+        </div>
+
+        <div class="task-card" id="task-card">
+            <div class="task-type" id="task-type">ЗАДАНИЕ</div>
+            <div class="task-text" id="task-text">Загрузка...</div>
+        </div>
+
+        <div class="zones">
+            <div class="zone zone-accept" id="zone-accept">
+                <div class="zone-header">
+                    <span>ПОДХОДИТ</span>
+                </div>
+                <div class="zone-content" id="zone-accept-content"></div>
+            </div>
+            <div class="zone zone-reject" id="zone-reject">
+                <div class="zone-header">
+                    <span>НЕ ПОДХОДИТ</span>
+                </div>
+                <div class="zone-content" id="zone-reject-content"></div>
+            </div>
+        </div>
+
+        <div class="words-tray" id="words-tray"></div>
+
+        <div class="game-actions">
+            <button type="button" class="btn-ghost small" id="btn-skip">Пропустить</button>
+            <button type="button" class="btn-check" id="btn-check" disabled>ПРОВЕРИТЬ</button>
+            <button type="button" class="btn-ghost small" id="btn-quit-game">В меню</button>
+        </div>
+    </div>
+
+    <!-- ==================== КОНЕЦ ИГРЫ ==================== -->
+    <div class="screen" id="screen-gameover">
+        <div class="gameover-card">
+            <h2 class="gameover-title" id="gameover-title">Игра завершена</h2>
+            <div class="gameover-stats">
+                <div class="stat">
+                    <div class="stat-value" id="final-score">0</div>
+                    <div class="stat-label">ОЧКОВ</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="final-round">0</div>
+                    <div class="stat-label">РАУНДОВ</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="final-streak">0</div>
+                    <div class="stat-label">МАКС. STREAK</div>
+                </div>
+            </div>
+            <div class="gameover-actions">
+                <button type="button" class="btn-primary" id="btn-play-again">ИГРАТЬ СНОВА</button>
+                <button type="button" class="btn-ghost" id="btn-to-menu">В МЕНЮ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== МОДАЛКИ ==================== -->
+    <div class="modal" id="modal-pause">
+        <div class="modal-content">
+            <h2>Пауза</h2>
+            <div class="modal-actions">
+                <button type="button" class="btn-primary" id="btn-resume">Продолжить</button>
+                <button type="button" class="btn-ghost" id="btn-restart">Заново</button>
+                <button type="button" class="btn-ghost" id="btn-quit">Выйти в меню</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="modal-achievements">
+        <div class="modal-content">
+            <h2>Достижения</h2>
+            <div id="achievements-list" class="list-scroll"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn-primary" id="achievements-close">Закрыть</button>
+                <button type="button" class="btn-ghost btn-danger" id="achievements-clear">Очистить</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="modal-howto">
+        <div class="modal-content">
+            <h2>Как играть</h2>
+            <ol class="howto-list">
+                <li>Выберите тему в главном меню и введите имя.</li>
+                <li>Прочитайте задание сверху — правило, регулярное выражение или автомат.</li>
+                <li>Перетащите карточки в зону «Подходит» или «Не подходит».</li>
+                <li>На телефоне — тап по карточке: она переместится в следующую зону.</li>
+                <li>Нажмите «Проверить», когда всё разложено.</li>
+                <li>Верный ответ даёт очки, ошибка отнимает жизнь. У вас 3 жизни.</li>
+                <li>Время не ограничено — думайте сколько нужно.</li>
+            </ol>
+            <div class="modal-actions">
+                <button type="button" class="btn-primary" id="howto-close">Понятно</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Шпаргалка для Грамматик -->
+    <div class="modal" id="modal-grammar-help">
+        <div class="modal-content">
+            <h2>Подсказка по грамматикам</h2>
+            <div class="list-scroll" style="font-size: 14px; line-height: 1.6; gap: 12px; display: flex; flex-direction: column;">
+                <div><b>Что такое грамматика?</b><br> Это способ описания формального языка, то есть выделения некоторого подмножества из множества всех слов некоторого конечного алфавита.</div>
+                <div><b>Грамматики определяются:</b><br>
+                        1. Набором <b>терминальных</b> символов (например, {0, 1});<br>
+                        2. Набором <b>нетерминальных</b> символов (например, {S, A, B});<br>
+                        3. Набором правил P вида «левая часть» -> «правая часть», где «левая часть» непустая последовательность терминалов и нетерминалов, содержащая хотя бы один нетерминал, а «правая часть» — любая последовательность терминалов и нетерминалов; стартовым символом грамматики S из набора нетерминалов.<br>
+                </div> 
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);">
+                    <b>Как решать:</b><br>
+                    Во всех заданиях дана определенная грамматика (например, G = ({S, A, B}, {a, b}, P, S)), а также набор правил, по которым можно выделить подмножество слов алфавита. Если есть правило S -> aA, значит, необходимо заменить S на aA. Процесс повторяется до тех пор, пока не останутся только терминалы. Если получилось ровно то слово, что на карточке — оно подходит!
+                    <br><br>
+                    <b>Обозначения:</b><br>
+                    <b>|</b> - логическое «ИЛИ».<br>
+                    <b>ε</b> (эпсилон) — пустотой символ.
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-primary" id="grammar-help-close">Понятно</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Шпаргалка для Регулярок -->
+    <div class="modal" id="modal-regex-help">
+        <div class="modal-content">
+            <h2>Подсказка по регулярным выражениям</h2>
+            <div class="list-scroll" style="font-size: 14px; line-height: 1.6; gap: 12px; display: flex; flex-direction: column;">
+                <div><b>*</b> — <b>ноль или много</b> раз. Символ может отсутствовать вообще, или повторяться 100 раз.</div>
+                <div><b>+</b> — <b>один или много</b> раз. Символ должен быть как минимум один раз.</div>
+                <div><b>?</b> — <b>ноль или один</b> раз. Символ либо есть (ровно один), либо его нет.</div>
+                <div><b>|</b> — логическое <b>ИЛИ</b>. Выбор между двумя вариантами.</div>
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border);">
+                    <b>Как решать:</b><br>
+                    Выражение читается слева направо, как поезд из вагонов. Каждый вагон должен совпасть.
+                    <br><br>
+                    <i>Пример: (a|b)+a*</i><br>
+                    Первая часть <code>(a|b)+</code> — это одна или много букв a или b.<br>
+                    Вторая часть <code>a*</code> — это ноль или много букв a.<br>
+                    Значит, слово <code>aba</code> подойдет, а <code>bbb</code> — нет (на конце нет a).
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-primary" id="regex-help-close">Понятно</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Шпаргалка для Автоматов -->
+    <div class="modal" id="modal-automata-help">
+        <div class="modal-content">
+            <h2>Подсказка по автоматам</h2>
+            <div class="list-scroll" style="font-size: 14px; line-height: 1.6; gap: 12px; display: flex; flex-direction: column;">
+                <div><b>Что такое конечный автомат?</b><br> Это математическая модель вычислений, которая в любой момент времени может существовать лишь в одном из конечного числа состояний. </div>
+                <div>Автомат может переходить из одного состояния в другое в ответ на поступающий в него определённый ввод или на конкретные события. Обратите внимание, что автомат в задании – <b>детерминированный</b>, то есть из одного состояния не может исходить несколько переходов по одному и тому же входному символу. Конечных состояний может быть несколько.</div>
+                <div><b>Как решать:</b><br>
+                1. Работа автомата всегда начинается с начального состояния (обозначено стрелкой ->).<br>
+                2. Для любого слова рассматриваем первый его символ - в столбце с этим символом, в строке текущего состояния, написано, в какое состояние автомат переходит дальше.<br>
+                3. Это следующее состояние становится текущим и рассматриваться теперь будет второй символ слова. <br>
+                4. Процесс повторяется до тех пор, пока не закончатся входные символы. Если символы закончились, а текущее состояние – конечное (обозначено *), значит слово распознается автоматов. Если не конечное, значит слово не распознается.</div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-primary" id="automata-help-close">Понятно</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <div class="floating-text" id="floating-text"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
