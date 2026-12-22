@@ -21,14 +21,24 @@ const CFG = { level: 1, words: 6, maxLen: 6, mult: 2 };
 /* Алгоритм генерации всех слов языка грамматики через BFS. */
 function language(rules, maxLen) {
     const validWords = new Set();
-    const queue = ['S']; 
-    
+    const queue = ['S'];
+    const visited = new Set(['S']); // защита от циклов
+
+    function canStillFit(str) {
+        let nonTerminals = 0;
+        for (const ch of str) {
+            if (rules[ch]) nonTerminals++;
+        }
+        return (str.length - nonTerminals) <= maxLen;
+    }
+
     while (queue.length > 0) {
         const current = queue.shift();
-        if (current.length > maxLen) continue;
-        
+
+        if (!canStillFit(current)) continue;
+
         let isTerminal = true;
-        
+
         for (let i = 0; i < current.length; i++) {
             const ch = current[i];
             if (rules[ch]) {
@@ -36,16 +46,20 @@ function language(rules, maxLen) {
                 for (const rhs of rules[ch]) {
                     const replacement = (rhs === 'ε') ? '' : rhs;
                     const next = current.slice(0, i) + replacement + current.slice(i + 1);
-                    queue.push(next);
+                    if (!visited.has(next) && canStillFit(next)) {
+                        visited.add(next);
+                        queue.push(next);
+                    }
                 }
-                break; 
+                break;
             }
         }
-        
+
         if (isTerminal) {
-            validWords.add(current);
-        }
+                validWords.add(current);
+            }
     }
+
     return validWords;
 }
 
