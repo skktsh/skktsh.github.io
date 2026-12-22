@@ -128,7 +128,93 @@ function genRegex(cfg) {
     };
 }
 
-/* Случайный ДКА с таблицей переходов */
+/* SVG-диаграмма переходов ДКА: состояния расположены по кругу */
+function dfaDiagram(alphabet, table, finals) {
+    const n = table.length;
+    const R = 110;  // радиус расположения состояний
+    const r = 22;   // радиус состояния
+    const bend = 40; // изгиб дуг
+
+    const polar = (x, y, dist, angle) => [x + dist * Math.cos(angle), y + dist * Math.sin(angle)];
+    const xy = p => p.map(v => v.toFixed(1)).join(' ');
+    const angles = table.map((_, q) => Math.PI + 2 * Math.PI * q / n);
+    const pos = angles.map(a => polar(0, 0, R, a));
+
+    const text = ([x, y], value) =>
+        `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central">${value}</text>`;
+    const arrow = d => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#dfa-arrow)"/>`;
+
+    const edges = table.map((row, q) => {
+        // объединяем символы с одинаковым переходом в одну дугу: «a, b»
+        const labels = new Map();
+        row.forEach((p, i) => labels.set(p, [...(labels.get(p) || []), alphabet[i]]));
+
+        return [...labels].map(([p, chars]) => {
+            const label = chars.join(', ');
+            const [x, y] = pos[q];
+
+            if (p === q) {
+                // петля смотрит наружу; у q0 повёрнута, чтобы не пересечься со стрелкой начала
+                const a = q === 0 ? -Math.PI * 11 / 18 : angles[q];
+                const from = polar(x, y, r, a - 0.45), to = polar(x, y, r, a + 0.45);
+                const c1 = polar(x, y, 75, a - 0.45), c2 = polar(x, y, 75, a + 0.45);
+                return arrow(`M ${xy(from)} C ${xy(c1)} ${xy(c2)} ${xy(to)}`) + text(polar(x, y, 74, a), label);
+            }
+
+            // дуга всегда изгибается влево по ходу движения, поэтому встречные дуги не совпадают
+            const [tx, ty] = pos[p];
+            const len = Math.hypot(tx - x, ty - y);
+            const nx = (ty - y) / len, ny = -(tx - x) / len;
+            const mx = (x + tx) / 2, my = (y + ty) / 2;
+            const cx = mx + nx * bend, cy = my + ny * bend;
+            const from = polar(x, y, r, Math.atan2(cy - y, cx - x));
+            const to = polar(tx, ty, r, Math.atan2(cy - ty, cx - tx));
+            const at = bend / 2 + 12;
+            return arrow(`M ${xy(from)} Q ${xy([cx, cy])} ${xy(to)}`) + text([mx + nx * at, my + ny * at], label);
+        }).join('');
+    }).join('');
+
+    const states = pos.map(([x, y], q) =>
+        `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="none" stroke="currentColor" stroke-width="1.5"/>` +
+        (finals.has(q) ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r - 4}" fill="none" stroke="currentColor" stroke-width="1.5"/>` : '') +
+        text([x, y], 'q' + q)).join('');
+
+    const [sx, sy] = pos[0];
+    const start = arrow(`M ${xy([sx - r - 36, sy])} L ${xy([sx - r, sy])}`);
+    const viewBox = n === 2 ? '-200 -95 400 160' : '-200 -200 400 400';
+
+    return `<svg class="dfa-diagram" viewBox="${viewBox}" role="img" aria-label="Диаграмма переходов ДКА" ` +
+        'style="display:block;width:100%;max-width:360px;height:auto;margin:8px auto;font-size:15px" fill="currentColor">' +
+        '<defs><marker id="dfa-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" ' +
+        'markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>' +
+        start + edges + states + '</svg>';
+}
+
+/* Вкладки для представлений ДКА; первая открыта по умолчанию */
+const DFA_TAB_STYLE = 'background:none;border:0;border-bottom:2px solid transparent;' +
+    'color:inherit;font:inherit;padding:4px 16px;cursor:pointer';
+
+function dfaTabs(tabs) {
+    const buttons = tabs.map(([title], i) =>
+        `<button type="button" class="dfa-tab" role="tab" aria-selected="${i === 0}" data-tab="${i}" ` +
+        `style="${DFA_TAB_STYLE};${i === 0 ? 'border-bottom-color:currentColor;font-weight:bold' : 'opacity:0.6'}">${title}</button>`).join('');
+    const panels = tabs.map(([, content], i) =>
+        `<div class="dfa-panel" role="tabpanel"${i === 0 ? '' : ' hidden'}>${content}</div>`).join('');
+    return `<div role="tablist" style="display:flex;justify-content:center;margin-bottom:8px">${buttons}</div>${panels}`;
+}
+
+function selectDfaTab(index) {
+    document.querySelectorAll('.dfa-tab').forEach((tab, i) => {
+        const active = i === index;
+        tab.setAttribute('aria-selected', active);
+        tab.style.borderBottomColor = active ? 'currentColor' : 'transparent';
+        tab.style.fontWeight = active ? 'bold' : '';
+        tab.style.opacity = active ? '' : '0.6';
+    });
+    document.querySelectorAll('.dfa-panel').forEach((panel, i) => panel.hidden = i !== index);
+}
+
+/* Случайный ДКА с таблицей и диаграммой переходов */
 function genAutomaton(cfg) {
     const alphabet = pick(alphabetOptions);
     const n = cfg.difficultyLevel + 2;
@@ -148,8 +234,12 @@ function genAutomaton(cfg) {
     return {
         title: 'Выберите слова, которые распознает конечный автомат: ',
         alphabet,
-        html: `<table class="dfa"><tr><th>δ</th>${alphabet.map(c => `<th>${c}</th>`).join('')}</tr>${rows}</table>` +
-              '<small>→ начальное состояние, * допускающее (конечное)</small>',
+        html: dfaTabs([
+            ['Граф', dfaDiagram(alphabet, table, finals) +
+                '<small>Стрелка без подписи — начальное состояние, двойной круг — допускающее</small>'],
+            ['Таблица', `<table class="dfa"><tr><th>δ</th>${alphabet.map(c => `<th>${c}</th>`).join('')}</tr>${rows}</table>` +
+                '<small>→ начальное состояние, * допускающее (конечное)</small>']
+        ]),
         test: w => finals.has([...w].reduce((q, c) => table[q][alphabet.indexOf(c)], 0))
     };
 }
@@ -459,6 +549,11 @@ function choose(selector, callback) {
     }));
 }
 choose('.theme-btn', d => theme = d.theme);
+
+$('task-text').addEventListener('click', e => {
+    const tab = e.target.closest('.dfa-tab');
+    if (tab) selectDfaTab(Number(tab.dataset.tab));
+});
 
 on('btn-start', startGame);
 on('btn-play-again', startGame);
