@@ -140,13 +140,6 @@ input[type="range"]#volume-slider::-moz-range-thumb {
 .game-subtitle { font-size: 13px; color: var(--muted); text-align: center; margin-top: -8px; }
 
 .start-form { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
-#start-name {
-    width: 100%; padding: 12px 14px; border-radius: 10px;
-    background: var(--panel); border: 1px solid var(--border);
-    color: var(--text); font-size: 15px; outline: none;
-    transition: border-color 0.2s;
-}
-#start-name:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(108,92,231,.25); }
 
 .theme-picker { display: flex; flex-direction: column; gap: 6px; }
 .theme-btn {
@@ -349,6 +342,15 @@ input[type="range"]#volume-slider::-moz-range-thumb {
     display: flex; flex-direction: column; gap: 6px;
     min-height: 100px; max-height: 50vh;
 }
+
+/* Скролл-бар списков */
+.list-scroll::-webkit-scrollbar { width: 6px; }
+.list-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,.04); border-radius: 3px; }
+.list-scroll::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, var(--accent2), var(--accent));
+    border-radius: 3px;
+}
+.list-scroll::-webkit-scrollbar-thumb:hover { background: var(--accent2); }
 .list-row {
     padding: 10px; border-radius: 8px; background: var(--panel2);
     font-size: 13px; line-height: 1.45;
