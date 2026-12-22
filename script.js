@@ -110,13 +110,12 @@ function genRegex(cfg) {
     ];
     
     const numBlocks = cfg.difficultyLevel + 2;
-    const available = [...blocks]; 
     
     let source = '';
     for (let i = 0; i < numBlocks; i++) {
-        const idx = rnd(available.length);
-        source += available[idx]();
-        available.splice(idx, 1); 
+        const idx = rnd(blocks.length);
+        source += blocks[idx]();
+        blocks.splice(idx, 1); 
     }
     
     const re = new RegExp(`^(?:${source})$`);
