@@ -14,8 +14,8 @@ const shuffle = a => {
 const THEMES = { grammar: 'Грамматики', regex: 'Регулярные выражения', automata: 'Конечные автоматы' };
 
 /* Параметры генератора */
-const CFG = { level: 1, words: 6, maxLen: 6, mult: 2 };
-const alphabet_options = [['a', 'b'], ['0', '1']];
+const CFG = { difficultyLevel: 1, words: 6, maxLen: 6, mult: 2 };
+const alphabetOptions = [['a', 'b'], ['0', '1']];
 const epsilon = 'ε';
 
 /* ========== ГЕНЕРАТОРЫ СТРУКТУР ========== */
@@ -67,15 +67,15 @@ function language(rules, maxLen) {
 
 /* Случайная линейная грамматика */
 function genGrammar(cfg) {
-    const alphabet = pick(alphabet_options);
-    const names = ['S', 'A', 'B'].slice(0, cfg.level === 0 ? 2 : 3);
+    const alphabet = pick(alphabetOptions);
+    const names = ['S', 'A', 'B'].slice(0, cfg.difficultyLevel === 0 ? 2 : 3);
     const t = () => pick(alphabet);
     const rules = {};
 
     names.forEach((name, i) => {
         const next = names[(i + 1) % names.length];
         const set = new Set([t() + next]);
-        if (cfg.level === 2 && Math.random() < 0.6) set.add(t() + pick(names) + t());
+        if (cfg.difficultyLevel === 2 && Math.random() < 0.6) set.add(t() + pick(names) + t());
         else if (Math.random() < 0.5) set.add(t() + pick(names));
         if (i === names.length - 1 || Math.random() < 0.4) set.add(pick([t(), t() + t(), '']));
         rules[name] = [...set].map(r => r === '' ? epsilon : r);
@@ -109,7 +109,7 @@ function genRegex(cfg) {
         () => `(${x()}|${x()}${x()})+`
     ];
     
-    const numBlocks = cfg.level + 2;
+    const numBlocks = cfg.difficultyLevel + 2;
     const available = [...blocks]; 
     
     let source = '';
@@ -131,8 +131,8 @@ function genRegex(cfg) {
 
 /* Случайный ДКА с таблицей переходов */
 function genAutomaton(cfg) {
-    const alphabet = pick(alphabet_options);
-    const n = cfg.level + 2;
+    const alphabet = pick(alphabetOptions);
+    const n = cfg.difficultyLevel + 2;
     let table, finals, seen;
 
     do {
