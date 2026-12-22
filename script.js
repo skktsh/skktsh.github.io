@@ -15,6 +15,8 @@ const THEMES = { grammar: 'Грамматики', regex: 'Регулярные �
 
 /* Параметры генератора */
 const CFG = { level: 1, words: 6, maxLen: 6, mult: 2 };
+const alphabet_options = [['a', 'b'], ['0', '1']];
+const epsilon = 'ε';
 
 /* ========== ГЕНЕРАТОРЫ СТРУКТУР ========== */
 
@@ -44,7 +46,7 @@ function language(rules, maxLen) {
             if (rules[ch]) {
                 isTerminal = false;
                 for (const rhs of rules[ch]) {
-                    const replacement = (rhs === 'ε') ? '' : rhs;
+                    const replacement = (rhs === epsilon) ? '' : rhs;
                     const next = current.slice(0, i) + replacement + current.slice(i + 1);
                     if (!visited.has(next) && canStillFit(next)) {
                         visited.add(next);
@@ -65,7 +67,7 @@ function language(rules, maxLen) {
 
 /* Случайная линейная грамматика */
 function genGrammar(cfg) {
-    const alphabet = pick([['a', 'b'], ['0', '1']]);
+    const alphabet = pick(alphabet_options);
     const names = ['S', 'A', 'B'].slice(0, cfg.level === 0 ? 2 : 3);
     const t = () => pick(alphabet);
     const rules = {};
@@ -76,7 +78,7 @@ function genGrammar(cfg) {
         if (cfg.level === 2 && Math.random() < 0.6) set.add(t() + pick(names) + t());
         else if (Math.random() < 0.5) set.add(t() + pick(names));
         if (i === names.length - 1 || Math.random() < 0.4) set.add(pick([t(), t() + t(), '']));
-        rules[name] = [...set].map(r => r === '' ? 'ε' : r);
+        rules[name] = [...set].map(r => r === '' ? epsilon : r);
     });
 
     const html = `<div>G = ({${names.join(', ')}}, {${alphabet.join(', ')}}, P, S)</div>` +
@@ -129,7 +131,7 @@ function genRegex(cfg) {
 
 /* Случайный ДКА с таблицей переходов */
 function genAutomaton(cfg) {
-    const alphabet = pick([['a', 'b'], ['0', '1']]);
+    const alphabet = pick(alphabet_options);
     const n = cfg.level + 2;
     let table, finals, seen;
 
@@ -301,7 +303,7 @@ function createCard(word) {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'word-card';
-    card.textContent = word === '' ? 'ε' : word;
+    card.textContent = word === '' ? epsilon : word;
     card.dataset.word = word;
 
     const order = ['words-tray', 'zone-accept-content', 'zone-reject-content'];
@@ -354,7 +356,7 @@ function check() {
         card.classList.add(ok ? 'correct' : 'wrong');
         card.title = right ? 'Подходит' : 'Не подходит';
         if (!ok) {
-            card.textContent = (card.dataset.word === '' ? 'ε' : card.dataset.word) + (right ? ' ✓' : ' ✗');
+            card.textContent = (card.dataset.word === '' ? epsilon : card.dataset.word) + (right ? ' ✓' : ' ✗');
         }
     });
 
