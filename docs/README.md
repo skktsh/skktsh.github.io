@@ -7,4 +7,4 @@
 # Как запустить 
 
 1. На локальном компьютере, скачав исходники и нажав на index.html файл
-2. По ссылке: [skktsh.github.io/](skktsh.github.io/)
+2. По ссылке: [skktsh.github.io/](https://skktsh.github.io/)
