@@ -236,7 +236,7 @@ function genAutomaton(cfg) {
         alphabet,
         html: dfaTabs([
             ['Граф', dfaDiagram(alphabet, table, finals) +
-                '<small>Стрелка без подписи — начальное состояние, двойной круг — допускающее</small>'],
+                '<small>Стрелка без подписи указывает на начальное состояние, "двойной круг" — на допускающее</small>'],
             ['Таблица', `<table class="dfa"><tr><th>δ</th>${alphabet.map(c => `<th>${c}</th>`).join('')}</tr>${rows}</table>` +
                 '<small>→ начальное состояние, * допускающее (конечное)</small>']
         ]),
